@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Procesador de Historias Clínicas</title>
+    <title>Procesador de Certificados Médicos</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background: linear-gradient(135deg, #f5f3ff 0%, #f0f4ff 50%, #f5f3ff 100%); min-height: 100vh; color: #1f2937; }
@@ -130,18 +130,23 @@
     </div>
 
     <script>
+        // 🔧 CONFIGURACIÓN - URL del backend en Render
+        const API_URL = 'https://backdoc-1.onrender.com';
+
         let files = [];
         let results = null;
         const dropZone = document.getElementById('dropZone');
 
         dropZone.addEventListener('dragenter', (e) => { e.preventDefault(); dropZone.classList.add('active'); });
         dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('active'); });
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); });
         dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('active'); handleFiles(e.dataTransfer.files); });
+        dropZone.addEventListener('click', () => { document.getElementById('fileInput').click(); });
         document.getElementById('fileInput').addEventListener('change', (e) => { handleFiles(e.target.files); });
 
         function handleFiles(selectedFiles) {
             const pdfFiles = Array.from(selectedFiles).filter(file => file.type === 'application/pdf');
-            if (pdfFiles.length === 0) { showError('Solo PDFs'); return; }
+            if (pdfFiles.length === 0) { showError('Solo se permiten archivos PDF'); return; }
             files = [...files, ...pdfFiles];
             updateFileList();
             hideError();
@@ -176,7 +181,12 @@
             try {
                 const formData = new FormData();
                 files.forEach(file => { formData.append('files', file); });
-                const response = await fetch('http://localhost:3001/api/process-clinical-history', { method: 'POST', body: formData });
+                const response = await fetch(`${API_URL}/api/process-clinical-history`, { method: 'POST', body: formData });
+                
+                if (!response.ok) {
+                    throw new Error(`Error del servidor: ${response.status}`);
+                }
+                
                 const data = await response.json();
                 results = data;
                 displayResults();
@@ -184,7 +194,8 @@
                 updateFileList();
                 hideError();
             } catch (error) {
-                showError(error.message || 'Error');
+                console.error('Error:', error);
+                showError(error.message || 'Error al procesar los archivos');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = '<span>📤</span> Procesar';
@@ -196,7 +207,7 @@
             const tbody = document.getElementById('resultsBody');
             const count = document.getElementById('processedCount');
             section.classList.remove('hidden');
-            count.textContent = `${results.procesados || 0} archivo(s)`;
+            count.textContent = `${results.procesados || 0} archivo(s) procesado(s)`;
             tbody.innerHTML = '';
             if (results.data && Array.isArray(results.data)) {
                 results.data.forEach((result) => {
@@ -225,21 +236,91 @@
         function descargarExcel() {
             if (!results || !results.data) return;
             
-            let csv = 'Archivo,Cédula,Nombre,Apellido,Aptitud Médica,Diagnóstico 1,CIE-10 (1),Observaciones 1,Diagnóstico 2,CIE-10 (2),Observaciones 2,Hallazgo Metabólico,Hallazgo Osteomuscular,Otros Antecedentes\n';
+            // Crear encabezados con formato
+            const headers = [
+                'Archivo',
+                'Cédula',
+                'Nombre Completo',
+                'Apellido',
+                'Aptitud Médica',
+                'Diagnóstico 1',
+                'Código CIE-10 (Diag 1)',
+                'Observaciones Diagnóstico 1',
+                'Diagnóstico 2',
+                'Código CIE-10 (Diag 2)',
+                'Observaciones Diagnóstico 2',
+                'Hallazgos Metabólicos',
+                'Hallazgos Osteomusculares',
+                'Antecedentes Quirúrgicos y Alergias'
+            ];
+            
+            // Crear CSV con formato mejorado
+            let csv = '\uFEFF'; // BOM para UTF-8
+            csv += headers.join(',') + '\n';
             
             results.data.forEach(result => {
-                csv += `"${result.fileName || '-'}","${result.cedula || '-'}","${result.nombre || '-'}","${result.apellido || '-'}","${result.aptitudMedica || '-'}","${(result.diagnostico1 || '-').replace(/"/g, '""')}","${result.cie10_diagnostico1 || '-'}","${(result.observaciones1 || '-').replace(/"/g, '""')}","${(result.diagnostico2 || '-').replace(/"/g, '""')}","${result.cie10_diagnostico2 || '-'}","${(result.observaciones2 || '-').replace(/"/g, '""')}","${(result.hallazgoMetabolico || '-').replace(/"/g, '""')}","${(result.hallazgoOsteomuscular || '-').replace(/"/g, '""')}","${(result.otrosAntecedentes || '-').replace(/"/g, '""')}"\n`;
+                const row = [
+                    result.fileName || 'Sin archivo',
+                    result.cedula || 'N/A',
+                    result.nombre || 'N/A',
+                    result.apellido || 'N/A',
+                    result.aptitudMedica || 'No especificado',
+                    (result.diagnostico1 || 'No especificado').replace(/"/g, '""'),
+                    result.cie10_diagnostico1 || 'N/A',
+                    (result.observaciones1 || 'No especificado').replace(/"/g, '""'),
+                    (result.diagnostico2 || 'No especificado').replace(/"/g, '""'),
+                    result.cie10_diagnostico2 || 'N/A',
+                    (result.observaciones2 || 'No especificado').replace(/"/g, '""'),
+                    (result.hallazgoMetabolico || 'No especificado').replace(/"/g, '""'),
+                    (result.hallazgoOsteomuscular || 'No especificado').replace(/"/g, '""'),
+                    (result.otrosAntecedentes || 'No especificado').replace(/"/g, '""')
+                ];
+                
+                // Formatear cada celda con comillas
+                csv += row.map(cell => `"${cell}"`).join(',') + '\n';
             });
             
+            // Crear blob y descargar
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement('a');
             const url = URL.createObjectURL(blob);
+            
+            // Nombre de archivo con fecha y hora
+            const fecha = new Date();
+            const nombreArchivo = `Certificados_Medicos_${fecha.getFullYear()}-${String(fecha.getMonth()+1).padStart(2,'0')}-${String(fecha.getDate()).padStart(2,'0')}_${String(fecha.getHours()).padStart(2,'0')}-${String(fecha.getMinutes()).padStart(2,'0')}.csv`;
+            
             link.setAttribute('href', url);
-            link.setAttribute('download', `certificados-medicos-${new Date().getTime()}.csv`);
+            link.setAttribute('download', nombreArchivo);
+            link.style.display = 'none';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            // Mostrar mensaje de éxito
+            const successMsg = document.createElement('div');
+            successMsg.style.cssText = 'position: fixed; top: 20px; right: 20px; background: #10b981; color: white; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 9999; animation: slideIn 0.3s ease;';
+            successMsg.innerHTML = '✅ Excel descargado correctamente';
+            document.body.appendChild(successMsg);
+            setTimeout(() => {
+                successMsg.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => document.body.removeChild(successMsg), 300);
+            }, 2000);
         }
+        
+        // Agregar animaciones
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
     </script>
 </body>
 </html>
