@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procesador de Historias Clínicas</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background: linear-gradient(135deg, #f5f3ff 0%, #f0f4ff 50%, #f5f3ff 100%); min-height: 100vh; color: #1f2937; }
+        .header { background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); color: white; padding: 2rem 1rem; text-align: center; }
+        .header h1 { font-size: 2rem; font-weight: 700; }
+        .container { max-width: 1400px; margin: 2rem auto; padding: 0 1rem; }
+        .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; }
+        @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e5e7eb; }
+        .drop-zone { padding: 3rem 2rem; border: 2px dashed #cbd5e1; border-radius: 12px; text-align: center; cursor: pointer; transition: all 0.3s; background: #f8fafc; }
+        .drop-zone:hover { border-color: #a78bfa; background: #faf5ff; }
+        .drop-zone.active { border-color: #7c3aed; background: #f3e8ff; }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 0.5rem; }
+        .btn-primary { background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); color: white; }
+        .btn-primary:hover { background: linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%); }
+        .btn-excel { background: #059669; color: white; padding: 0.5rem 1rem; font-size: 0.85rem; }
+        .btn-excel:hover { background: #047857; }
+        .file-list { border-top: 1px solid #e5e7eb; padding: 1.5rem; }
+        .file-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 0.5rem; }
+        .btn-secondary { background: white; color: #ef4444; border: 1px solid #fecaca; font-size: 0.85rem; padding: 0.5rem 1rem; }
+        .btn-secondary:hover { background: #fee2e2; }
+        .process-section { border-top: 1px solid #e5e7eb; padding: 1.5rem; }
+        .btn-process { width: 100%; padding: 1rem; background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); color: white; border: none; border-radius: 8px; font-weight: 600; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+        .btn-process:hover:not(:disabled) { background: linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%); }
+        .btn-process:disabled { opacity: 0.6; cursor: not-allowed; }
+        .spinner { width: 18px; height: 18px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .info-card { background: white; border-radius: 12px; padding: 1.5rem; border: 1px solid #e5e7eb; }
+        .alert { margin-top: 2rem; padding: 1rem; border-radius: 12px; border-left: 4px solid; display: none; }
+        .alert.show { display: block; }
+        .alert-error { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+        .results-section { margin-top: 2rem; grid-column: 1 / -1; }
+        .results-header { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-bottom: 1px solid #86efac; padding: 1.5rem; display: flex; align-items: center; justify-content: space-between; border-radius: 12px 12px 0 0; gap: 1rem; flex-wrap: wrap; }
+        .results-content { padding: 1.5rem; overflow-x: auto; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+        th { background: #f3f4f6; border: 1px solid #d1d5db; padding: 0.75rem; text-align: left; font-weight: 600; white-space: nowrap; }
+        td { border: 1px solid #e5e7eb; padding: 0.75rem; color: #374151; }
+        tr:nth-child(even) { background: #f9fafb; }
+        tr:hover { background: #f0f4ff; }
+        .hidden { display: none !important; }
+        #fileInput { display: none; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📄 Procesador de Certificados Médicos</h1>
+    </div>
+
+    <div class="container">
+        <div class="grid">
+            <div>
+                <div class="card">
+                    <div class="drop-zone" id="dropZone">
+                        <div style="font-size: 2rem; margin-bottom: 1rem;">📤</div>
+                        <h3>Arrastra PDFs aquí</h3>
+                        <p style="color: #6b7280; margin-bottom: 1rem;">o haz clic para seleccionar</p>
+                        <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">
+                            Seleccionar
+                        </button>
+                        <input type="file" id="fileInput" multiple accept=".pdf">
+                    </div>
+
+                    <div class="file-list hidden" id="fileListSection">
+                        <h3>Archivos (<span id="fileCount">0</span>)</h3>
+                        <div id="fileListContainer"></div>
+                    </div>
+
+                    <div class="process-section hidden" id="processSection">
+                        <button class="btn-process" id="processBtn" onclick="processFiles()">
+                            <span>📤</span> Procesar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="info-card">
+                    <h3>ℹ️ Info</h3>
+                    <p style="font-size: 0.85rem; line-height: 1.5;">✓ Sube PDFs<br>✓ Se procesan<br>✓ Exporta Excel</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-error" id="errorAlert">
+            <h4>Error</h4>
+            <p id="errorMessage"></p>
+        </div>
+
+        <div class="card results-section hidden" id="resultsSection">
+            <div class="results-header">
+                <div>
+                    <h3>✓ Resultados</h3>
+                    <p id="processedCount">0</p>
+                </div>
+                <button class="btn btn-excel" onclick="descargarExcel()">📊 Excel</button>
+            </div>
+            <div class="results-content">
+                <div class="table-wrapper">
+                    <table id="resultsTable">
+                        <thead>
+                            <tr>
+                                <th>Archivo</th>
+                                <th>Cédula</th>
+                                <th>Nombre</th>
+                                <th>Apellido</th>
+                                <th>Aptitud Médica</th>
+                                <th>Diagnóstico 1</th>
+                                <th>CIE-10 (1)</th>
+                                <th>Observaciones 1</th>
+                                <th>Diagnóstico 2</th>
+                                <th>CIE-10 (2)</th>
+                                <th>Observaciones 2</th>
+                                <th>Hallazgo Metabólico</th>
+                                <th>Hallazgo Osteomuscular</th>
+                                <th>Otros Antecedentes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let files = [];
+        let results = null;
+        const dropZone = document.getElementById('dropZone');
+
+        dropZone.addEventListener('dragenter', (e) => { e.preventDefault(); dropZone.classList.add('active'); });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('active'); });
+        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('active'); handleFiles(e.dataTransfer.files); });
+        document.getElementById('fileInput').addEventListener('change', (e) => { handleFiles(e.target.files); });
+
+        function handleFiles(selectedFiles) {
+            const pdfFiles = Array.from(selectedFiles).filter(file => file.type === 'application/pdf');
+            if (pdfFiles.length === 0) { showError('Solo PDFs'); return; }
+            files = [...files, ...pdfFiles];
+            updateFileList();
+            hideError();
+        }
+
+        function updateFileList() {
+            const container = document.getElementById('fileListContainer');
+            const section = document.getElementById('fileListSection');
+            const processSection = document.getElementById('processSection');
+            const count = document.getElementById('fileCount');
+            count.textContent = files.length;
+            container.innerHTML = '';
+            files.forEach((file, index) => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.innerHTML = `<div style="display: flex; align-items: center; gap: 0.75rem; flex: 1;"><div style="font-size: 1.25rem; color: #7c3aed;">📄</div><div style="min-width: 0;"><div style="font-size: 0.875rem; font-weight: 500; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${file.name}</div><div style="font-size: 0.75rem; color: #9ca3af;">${(file.size / 1024).toFixed(2)} KB</div></div></div><button class="btn btn-secondary" onclick="removeFile(${index})">X</button>`;
+                container.appendChild(fileItem);
+            });
+            section.classList.toggle('hidden', files.length === 0);
+            processSection.classList.toggle('hidden', files.length === 0);
+        }
+
+        function removeFile(index) { files.splice(index, 1); updateFileList(); }
+        function showError(message) { const alert = document.getElementById('errorAlert'); document.getElementById('errorMessage').textContent = message; alert.classList.add('show'); }
+        function hideError() { document.getElementById('errorAlert').classList.remove('show'); }
+
+        async function processFiles() {
+            if (files.length === 0) return;
+            const btn = document.getElementById('processBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Procesando...';
+            try {
+                const formData = new FormData();
+                files.forEach(file => { formData.append('files', file); });
+                const response = await fetch('http://localhost:3001/api/process-clinical-history', { method: 'POST', body: formData });
+                const data = await response.json();
+                results = data;
+                displayResults();
+                files = [];
+                updateFileList();
+                hideError();
+            } catch (error) {
+                showError(error.message || 'Error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>📤</span> Procesar';
+            }
+        }
+
+        function displayResults() {
+            const section = document.getElementById('resultsSection');
+            const tbody = document.getElementById('resultsBody');
+            const count = document.getElementById('processedCount');
+            section.classList.remove('hidden');
+            count.textContent = `${results.procesados || 0} archivo(s)`;
+            tbody.innerHTML = '';
+            if (results.data && Array.isArray(results.data)) {
+                results.data.forEach((result) => {
+                    const row = tbody.insertRow();
+                    row.innerHTML = `
+                        <td>${result.fileName || '-'}</td>
+                        <td>${result.cedula || '-'}</td>
+                        <td>${result.nombre || '-'}</td>
+                        <td>${result.apellido || '-'}</td>
+                        <td>${result.aptitudMedica || '-'}</td>
+                        <td>${(result.diagnostico1 || '-').substring(0, 50)}</td>
+                        <td>${result.cie10_diagnostico1 || '-'}</td>
+                        <td>${(result.observaciones1 || '-').substring(0, 50)}</td>
+                        <td>${(result.diagnostico2 || '-').substring(0, 50)}</td>
+                        <td>${result.cie10_diagnostico2 || '-'}</td>
+                        <td>${(result.observaciones2 || '-').substring(0, 50)}</td>
+                        <td>${(result.hallazgoMetabolico || '-').substring(0, 50)}</td>
+                        <td>${(result.hallazgoOsteomuscular || '-').substring(0, 50)}</td>
+                        <td>${(result.otrosAntecedentes || '-').substring(0, 50)}</td>
+                    `;
+                });
+            }
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function descargarExcel() {
+            if (!results || !results.data) return;
+            
+            let csv = 'Archivo,Cédula,Nombre,Apellido,Aptitud Médica,Diagnóstico 1,CIE-10 (1),Observaciones 1,Diagnóstico 2,CIE-10 (2),Observaciones 2,Hallazgo Metabólico,Hallazgo Osteomuscular,Otros Antecedentes\n';
+            
+            results.data.forEach(result => {
+                csv += `"${result.fileName || '-'}","${result.cedula || '-'}","${result.nombre || '-'}","${result.apellido || '-'}","${result.aptitudMedica || '-'}","${(result.diagnostico1 || '-').replace(/"/g, '""')}","${result.cie10_diagnostico1 || '-'}","${(result.observaciones1 || '-').replace(/"/g, '""')}","${(result.diagnostico2 || '-').replace(/"/g, '""')}","${result.cie10_diagnostico2 || '-'}","${(result.observaciones2 || '-').replace(/"/g, '""')}","${(result.hallazgoMetabolico || '-').replace(/"/g, '""')}","${(result.hallazgoOsteomuscular || '-').replace(/"/g, '""')}","${(result.otrosAntecedentes || '-').replace(/"/g, '""')}"\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `certificados-medicos-${new Date().getTime()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
