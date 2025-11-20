@@ -176,7 +176,7 @@
             try {
                 const formData = new FormData();
                 files.forEach(file => { formData.append('files', file); });
-                const response = await fetch('http://localhost:3001/api/process-clinical-history', { method: 'POST', body: formData });
+                const response = await fetch('https://backdoc-1.onrender.com', { method: 'POST', body: formData });
                 const data = await response.json();
                 results = data;
                 displayResults();
